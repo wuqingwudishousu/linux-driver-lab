@@ -1,0 +1,14 @@
+# 统一换行符：仓库内一律 LF，避免 Windows 的 CRLF 污染内核代码
+* text=auto eol=lf
+
+*.c          text eol=lf
+*.h          text eol=lf
+*.sh         text eol=lf
+*.mk         text eol=lf
+Makefile     text eol=lf
+*.md         text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+
+*.ko         binary
+*.o          binary

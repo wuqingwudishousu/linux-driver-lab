@@ -1,0 +1,19 @@
+# 内核模块构建产物
+*.ko
+*.o
+*.mod
+*.mod.c
+*.symvers
+*.order
+.*.cmd
+.tmp_versions/
+Module.symvers
+modules.order
+
+# 用户态可执行文件
+test/vfifo_test
+
+# 编辑器
+*.swp
+*~
+.vscode/
