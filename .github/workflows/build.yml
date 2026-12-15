@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 编译内核模块 + 用户态测试
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装内核头文件与工具链
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential linux-headers-$(uname -r) sparse
+
+      - name: 编译（模块 + 测试程序）
+        run: make
+
+      - name: 校验产物
+        run: |
+          ls -l vfifo.ko test/vfifo_test
+          echo "--- modinfo ---"
+          modinfo ./vfifo.ko | head -20
+
+      - name: sparse 静态检查（不阻塞构建）
+        continue-on-error: true
+        run: make check
