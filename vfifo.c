@@ -998,7 +998,7 @@ static void __exit vfifo_exit(void)
 
 	/* 顺序很关键：先停生产源，再叫醒阻塞的读者，最后拆注册 */
 	WRITE_ONCE(d->timer_on, false);
-	del_timer_sync(&d->timer);
+	vfifo_timer_delete_sync(&d->timer);
 
 	WRITE_ONCE(d->removing, true);
 	wake_up_interruptible_all(&d->readq);
