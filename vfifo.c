@@ -58,6 +58,9 @@
  * 内核版本兼容层：
  *   - sysfs_emit() 在 5.10 才有，老内核用 scnprintf() 补齐
  *   - class_create() 在 6.4 去掉了 owner 参数
+ *   - no_llseek 在 6.12 被移除，改用 noop_llseek
+ *   - from_timer() / del_timer_sync() 在 6.15 改名为
+ *     timer_container_of() / timer_delete_sync()
  */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
 #define sysfs_emit(buf, fmt, ...) scnprintf((buf), PAGE_SIZE, fmt, ##__VA_ARGS__)
@@ -67,6 +70,22 @@
 #define vfifo_class_create() class_create(VFIFO_NAME)
 #else
 #define vfifo_class_create() class_create(THIS_MODULE, VFIFO_NAME)
+#endif
+
+/* 定时器 API 改名（Linux 6.15） */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0)
+#define vfifo_timer_of(ptr, cb_timer, member) timer_container_of(ptr, cb_timer, member)
+#define vfifo_timer_delete_sync(t)            timer_delete_sync(t)
+#else
+#define vfifo_timer_of(ptr, cb_timer, member) from_timer(ptr, cb_timer, member)
+#define vfifo_timer_delete_sync(t)            del_timer_sync(t)
+#endif
+
+/* llseek 默认实现改名（Linux 6.12 移除 no_llseek） */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+#define VFIFO_NO_LLSEEK noop_llseek
+#else
+#define VFIFO_NO_LLSEEK no_llseek
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -224,7 +243,7 @@ static void vfifo_apply_mode(struct vfifo_dev *d, struct vfifo_sample *s)
 /* ------------------------------------------------------------------ */
 static void vfifo_timer_fn(struct timer_list *t)
 {
-	struct vfifo_dev *d = from_timer(d, t, timer);
+	struct vfifo_dev *d = vfifo_timer_of(d, t, timer);
 	struct vfifo_sample s;
 
 	/* 线性同余造点假数据，免得引入 get_random_bytes 的开销 */
@@ -335,7 +354,7 @@ static int vfifo_set_timer(struct vfifo_dev *d, unsigned int period_ms, bool on)
 		 * 正在跑的回调会因为看到 false 而不再续期，
 		 * del_timer_sync 负责等它跑完并删掉可能已重挂的定时器。
 		 */
-		del_timer_sync(&d->timer);
+		vfifo_timer_delete_sync(&d->timer);
 
 	return 0;
 }
@@ -624,7 +643,7 @@ static const struct file_operations vfifo_fops = {
 #ifdef CONFIG_COMPAT
 	.compat_ioctl	= vfifo_compat_ioctl,
 #endif
-	.llseek		= no_llseek,
+	.llseek		= VFIFO_NO_LLSEEK,
 };
 
 /* ------------------------------------------------------------------ */
